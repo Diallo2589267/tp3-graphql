@@ -39,3 +39,58 @@ type User {
     "When the account was last updated."
     updated_at: DateTime!
 }
+
+
+# declaration des objets
+
+type Film {
+    id: ID!
+    title: String!
+    description: String!
+    release_year: Int!
+    length: Int!
+
+    critics: [Critic!]! @hasMany
+
+    actors: [Actor!]! @belongsToMany
+}
+
+type Critic {
+    id: ID!
+    score: Float!
+    comment: String!
+}
+
+type Actor {
+    id: ID!
+    last_name: String!
+    first_name: String!
+    birthdate: String!
+}
+
+
+type Query {
+    user(
+        id: ID @eq @rules(apply: ["prohibits:email", "required_without:email"])
+        email: String @eq @rules(apply: ["prohibits:id", "required_without:id", "email"])
+    ): User @find
+
+    users(
+        name: String @where(operator: "like")
+    ): [User!]! @paginate(defaultCount: 10)
+
+    # Consultation d'un film particulier
+    film(id: ID! @eq): Film @find
+
+    # Recherche de films avec critères facultatifs
+    searchFilms(
+        where: _ @whereConditions(
+            columns: ["title", "description", "release_year", "length"]
+        )
+    ): [Film!]! @paginate(
+        type: PAGINATOR
+        defaultCount: 10
+        maxCount: 10
+        model: "App\\Models\\Film"
+    )
+}
