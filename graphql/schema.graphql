@@ -1,47 +1,22 @@
 "A datetime string with format `Y-m-d H:i:s`, e.g. `2018-05-23 13:43:32`."
 scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
 
-"Indicates what fields are available at the top level of a query operation."
-type Query {
-    "Find a single user by an identifying attribute."
-    user(
-      "Search by primary key."
-      id: ID @eq @rules(apply: ["prohibits:email", "required_without:email"])
-
-      "Search by email address."
-      email: String @eq @rules(apply: ["prohibits:id", "required_without:id", "email"])
-    ): User @find
-
-    "List multiple users."
-    users(
-      "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
-      name: String @where(operator: "like")
-    ): [User!]! @paginate(defaultCount: 10)
-}
-
-"Account of a person who uses this application."
-type User {
-    "Unique primary key."
-    id: ID!
-
-    "Non-unique name."
-    name: String!
-
-    "Unique email address."
-    email: String!
-
-    "When the email was verified."
-    email_verified_at: DateTime
-
-    "When the account was created."
-    created_at: DateTime!
-
-    "When the account was last updated."
-    updated_at: DateTime!
-}
-
 
 # declaration des objets
+type User {
+    id: ID!
+    login: String!
+    email: String!
+    first_name: String!
+    last_name: String!
+    role_id: ID!
+    email_verified_at: DateTime
+    created_at: DateTime!
+    updated_at: DateTime!
+
+    critics: [Critic!]! @hasMany
+    role: Role! @belongsTo
+}
 
 type Film {
     id: ID!
@@ -49,16 +24,22 @@ type Film {
     description: String!
     release_year: Int!
     length: Int!
+    image: String
 
     critics: [Critic!]! @hasMany
-
     actors: [Actor!]! @belongsToMany
+    language: Language! @belongsTo
 }
 
 type Critic {
     id: ID!
+    user_id: ID!
+    film_id: ID!
     score: Float!
     comment: String!
+
+    film: Film! @belongsTo
+    user: User! @belongsTo
 }
 
 type Actor {
@@ -66,6 +47,20 @@ type Actor {
     last_name: String!
     first_name: String!
     birthdate: String!
+
+    films: [Film!]! @belongsToMany
+}
+
+type Language {
+    id: ID!
+    name: String!
+    films: [Film!]! @hasMany
+}
+
+type Role {
+    id: ID!
+    name: String!
+    users: [User!]! @hasMany
 }
 
 
@@ -93,4 +88,47 @@ type Query {
         maxCount: 10
         model: "App\\Models\\Film"
     )
+
+    # user authentifie
+    me: User @auth
+}
+
+
+# les types de mutations
+type Mutation {
+
+  # creation des critiques
+  createCritic(
+      input: CreationCriticInput! @spread
+  ): Critic!
+    @guard
+    @inject(context: "user.id", name: "user_id")
+    @field(resolver: "App\\GraphQL\\Queries\\CreateCritic")
+
+# creation des acteurs
+  createActor(input: CreationActorInput! @spread): Actor!
+  @guard
+  @canModel(ability: "create")
+  @field(resolver: "App\\GraphQL\\Queries\\CreateActor")
+
+# modification de l'image d'un film
+  updateFilmImage(id: ID!, image: String!): Film!
+  @guard
+  @canModel(ability: "updateImage")
+  @field(resolver: "App\\GraphQL\\Queries\\UpdateFilmImage")
+}
+
+
+# les input types
+input CreationCriticInput {
+    film_id: ID! @rules(apply: ["exists:films,id"])
+    score: Float! @rules(apply: ["numeric", "min:1", "max:5"])
+    comment: String! @rules(apply: ["string"])
+}
+
+input CreationActorInput {
+    last_name: String!
+    first_name: String!
+    birthdate: String!
+    film_ids: [ID!]!
 }

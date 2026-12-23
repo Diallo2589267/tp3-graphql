@@ -120,7 +120,7 @@ class AuthController extends Controller
     $validated['password'] = bcrypt($validated['password']);
 
     // Attribution automatique du rôle utilisateur
-    $validated['roleId'] = 1;
+    $validated['role_id'] = 1;
 
     // Enregistrement via le repository
     $user = $this->userRepository->create($validated);
